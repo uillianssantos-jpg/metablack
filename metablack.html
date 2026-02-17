@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>MetaBlack</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body {
+    background: #121212;
+    color: white;
+    font-family: Arial;
+    padding: 20px;
+}
+.card {
+    background: #1E1E1E;
+    padding: 15px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+}
+input, button {
+    padding: 8px;
+    margin-top: 10px;
+    width: 100%;
+    border-radius: 8px;
+    border: none;
+}
+button {
+    background: #00C853;
+    color: black;
+    font-weight: bold;
+}
+table {
+    width: 100%;
+    margin-top: 15px;
+}
+th, td {
+    padding: 8px;
+    text-align: center;
+}
+</style>
+</head>
+<body>
+
+<h2>MetaBlack</h2>
+
+<div class="card">
+<h3>Meta</h3>
+<input type="number" id="metaInput" placeholder="Digite sua meta total">
+<button onclick="definirMeta()">Salvar Meta</button>
+</div>
+
+<div class="card">
+<canvas id="grafico"></canvas>
+<p id="resumo"></p>
+<p id="mediaIR"></p>
+</div>
+
+<div class="card">
+<h3>Novo Investimento</h3>
+<input type="date" id="data">
+<input type="number" id="valor" placeholder="Valor investido">
+<button onclick="adicionarInvestimento()">Adicionar</button>
+
+<table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Valor</th>
+<th>IR</th>
+</tr>
+</thead>
+<tbody id="lista"></tbody>
+</table>
+</div>
+
+<script>
+let metaTotal = 0;
+let investimentos = [];
+
+function salvarLocal() {
+    localStorage.setItem("metaTotal", metaTotal);
+    localStorage.setItem("investimentos", JSON.stringify(investimentos));
+}
+
+function carregarLocal() {
+    metaTotal = parseFloat(localStorage.getItem("metaTotal")) || 0;
+    investimentos = JSON.parse(localStorage.getItem("investimentos")) || [];
+    atualizarTela();
+}
+
+function definirMeta() {
+    metaTotal = parseFloat(document.getElementById("metaInput").value);
+    salvarLocal();
+    atualizarTela();
+}
+
+function calcularIR(data) {
+    let hoje = new Date();
+    let dataInv = new Date(data);
+    let diff = (hoje - dataInv) / (1000 * 60 * 60 * 24);
+
+    if (diff <= 180) return 22.5;
+    if (diff <= 360) return 20;
+    if (diff <= 720) return 17.5;
+    return 15;
+}
+
+function adicionarInvestimento() {
+    let data = document.getElementById("data").value;
+    let valor = parseFloat(document.getElementById("valor").value);
+    if (!data || !valor) return;
+
+    let ir = calcularIR(data);
+
+    investimentos.push({data, valor, ir});
+    salvarLocal();
+    atualizarTela();
+}
+
+function atualizarTela() {
+    let totalInvestido = investimentos.reduce((acc, i) => acc + i.valor, 0);
+    let restante = metaTotal - totalInvestido;
+    let mediaIR = 0;
+
+    if (totalInvestido > 0) {
+        mediaIR = investimentos.reduce((acc, i) => acc + (i.valor * i.ir), 0) / totalInvestido;
+    }
+
+    document.getElementById("resumo").innerHTML =
+        `Meta: R$ ${metaTotal.toFixed(2)}<br>
+         Investido: R$ ${totalInvestido.toFixed(2)}<br>
+         Falta: R$ ${restante.toFixed(2)}`;
+
+    document.getElementById("mediaIR").innerHTML =
+        `Média Geral IR: ${mediaIR.toFixed(2)}%`;
+
+    let lista = document.getElementById("lista");
+    lista.innerHTML = "";
+    investimentos.forEach(i => {
+        lista.innerHTML += `
+        <tr>
+        <td>${i.data}</td>
+        <td>R$ ${i.valor.toFixed(2)}</td>
+        <td>${i.ir}%</td>
+        </tr>`;
+    });
+
+    atualizarGrafico(totalInvestido, restante);
+}
+
+let chart;
+
+function atualizarGrafico(investido, restante) {
+    if (chart) chart.destroy();
+
+    chart = new Chart(document.getElementById("grafico"), {
+        type: "doughnut",
+        data: {
+            datasets: [{
+                data: [investido, restante],
+                backgroundColor: ["#00C853", "#333"],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            plugins: { legend: { display: false } },
+            cutout: "70%"
+        }
+    });
+}
+
+carregarLocal();
+</script>
+
+</body>
+</html>
